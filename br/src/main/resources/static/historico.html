@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Histórico - Coocacer</title>
+    <link rel="icon" href="logo (2).png">
+    <link rel="stylesheet" href="style.css?v=final_historico">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <header>
+        <div class="logo-container">
+            <img src="logo.png" alt="Logo" class="logo-img" onerror="this.style.display='none'">
+            <div>
+                <h1>HISTÓRICO DE VIAGENS</h1>
+                <span class="subtitulo-logo">Relatórios e Consultas</span>
+            </div>
+        </div>
+        <div class="menu-top">
+            <a href="index.html" class="btn-voltar">⬅ Voltar ao Início</a>
+        </div>
+    </header>
+
+    <main>
+        <section class="filtros-container">
+            <div class="campo-filtro">
+                <label>👤 Filtrar por Motorista:</label>
+                <input type="text" id="filtro-nome" class="input-form" placeholder="Digite o nome..." onkeyup="aplicarFiltros()" style="margin:0;">
+            </div>
+            
+            <div class="campo-filtro">
+                <label>📅 Filtrar por Data:</label>
+                <input type="date" id="filtro-data" class="input-form" onchange="aplicarFiltros()" style="margin:0;">
+            </div>
+
+            <div style="display: flex; gap: 10px; align-items: flex-end;">
+                <button onclick="limparFiltros()" class="btn-moderno cinza" style="height: 44px;">Limpar</button>
+                <button onclick="baixarRelatorio()" class="btn-moderno verde" style="height: 44px;">📊 Baixar Excel</button>
+            </div>
+        </section>
+
+        <div style="margin-bottom: 10px; color: #666; font-weight:bold;">
+            <span id="contador-registros">Carregando...</span>
+        </div>
+
+        <div id="lista-historico" style="display:flex; flex-direction:column; gap:10px;">
+            </div>
+    </main>
+
+    <script>
+        const API_BASE = 'http://localhost:8081/agendamentos';
+        let dadosOriginais = []; 
+
+        async function carregarHistorico() {
+            try {
+                const resp = await fetch(API_BASE);
+                const lista = await resp.json();
+                dadosOriginais = lista.sort((a, b) => new Date(b.dataRetirada) - new Date(a.dataRetirada));
+                aplicarFiltros(); 
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function aplicarFiltros() {
+            const nomeBusca = document.getElementById('filtro-nome').value.toLowerCase();
+            const dataBusca = document.getElementById('filtro-data').value;
+
+            const filtrados = dadosOriginais.filter(item => {
+                const motorista = item.nomeMotorista ? item.nomeMotorista.toLowerCase() : "";
+                const bateuNome = motorista.includes(nomeBusca);
+                let bateuData = true;
+                if (dataBusca) {
+                    const dataItem = item.dataRetirada ? item.dataRetirada.split('T')[0] : "";
+                    bateuData = dataItem === dataBusca;
+                }
+                return bateuNome && bateuData;
+            });
+
+            renderizarLista(filtrados);
+        }
+
+        function renderizarLista(lista) {
+            const div = document.getElementById('lista-historico');
+            const contador = document.getElementById('contador-registros');
+            div.innerHTML = '';
+            contador.innerText = `Mostrando ${lista.length} registros`;
+
+            if (lista.length === 0) {
+                div.innerHTML = '<p style="text-align:center; padding:20px; background:white;">Nenhum registro encontrado.</p>';
+                return;
+            }
+
+            lista.forEach(h => {
+                const dataS = new Date(h.dataRetirada).toLocaleString('pt-BR');
+                const dataV = h.dataDevolucao ? new Date(h.dataDevolucao).toLocaleString('pt-BR') : 'Em andamento...';
+                
+                let corStatus = '#ccc';
+                if(h.status === 'FINALIZADO') corStatus = '#10b981';
+                if(h.status === 'EM_ANDAMENTO') corStatus = '#3b82f6';
+                if(h.status === 'PENDENTE') corStatus = '#f59e0b';
+
+                let botaoFoto = '';
+                if(h.fotoUrl) {
+                    botaoFoto = `<button onclick="verFoto('${h.fotoUrl}')" class="btn-moderno azul" style="font-size:0.7rem; margin-top:5px;">📷 Ver Painel</button>`;
+                }
+
+                div.innerHTML += `
+                    <div style="background:white; padding:15px; border-radius:10px; border-left:5px solid ${corStatus}; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+                        <div style="display:flex; justify-content:space-between;">
+                            <h3 style="margin:0; font-size:1.1rem;">${h.nomeMotorista} <small style="color:#666; font-weight:normal;">(${h.veiculo.modelo})</small></h3>
+                            <span style="color:${corStatus}; font-weight:bold; font-size:0.8rem;">${h.status}</span>
+                        </div>
+                        <div style="margin-top:5px; color:#555; font-size:0.9rem;">
+                            <p style="margin:2px 0;"><strong>Saída:</strong> ${dataS} &nbsp;|&nbsp; <strong>Volta:</strong> ${dataV}</p>
+                            <p style="margin:2px 0;"><strong>Destino/Motivo:</strong> ${h.motivo || '-'}</p>
+                            <p style="margin:2px 0;"><strong>KM Rodados:</strong> ${h.kmRodados || 0} km</p>
+                            ${botaoFoto}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function baixarRelatorio() {
+            // Lógica de download simplificada
+            let csv = "Motorista;Veiculo;Placa;Data Saida;Data Volta;KM;Motivo;Status\n";
+            dadosOriginais.forEach(item => {
+                csv += `${item.nomeMotorista};${item.veiculo.modelo};${item.veiculo.placa};${item.dataRetirada};${item.dataDevolucao};${item.kmRodados};${item.motivo};${item.status}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "relatorio.csv";
+            link.click();
+        }
+
+        function limparFiltros() {
+            document.getElementById('filtro-nome').value = '';
+            document.getElementById('filtro-data').value = '';
+            aplicarFiltros();
+        }
+
+        function verFoto(base64) {
+            const win = window.open("");
+            win.document.write(`<img src="${base64}" style="width:100%">`);
+        }
+
+        carregarHistorico();
+    </script>
+</body>
+</html>

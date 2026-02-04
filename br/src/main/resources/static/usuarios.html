@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equipe - Coocacer</title>
+    <link rel="icon" href="logo (2).png">
+    
+    <link rel="stylesheet" href="style.css?v=final_equipe_v3">
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <header>
+        <div class="logo-container">
+            <img src="logo.png" alt="Logo" class="logo-img" onerror="this.style.display='none'">
+            <div>
+                <h1>EQUIPE & MOTORISTAS</h1>
+                <span class="subtitulo-logo">Gestão de Usuários</span>
+            </div>
+        </div>
+        <div class="menu-top">
+            <a href="index.html" class="btn-voltar">⬅ Voltar ao Início</a>
+        </div>
+    </header>
+
+    <main>
+        <div class="form-card" id="card-formulario">
+            <h3 id="titulo-form" style="margin-top:0; border-bottom:1px solid #eee; padding-bottom:10px;">👤 Cadastro de Usuário / Motorista</h3>
+            
+            <input type="hidden" id="usuario-id">
+            
+            <label>Nome Completo:</label>
+            <input type="text" id="nome" class="input-form" placeholder="Ex: Matheus Luiz">
+            
+            <label>Login (Para entrar no sistema):</label>
+            <input type="text" id="login" class="input-form" placeholder="Ex: matheus">
+            
+            <label>Senha:</label>
+            <input type="password" id="senha" class="input-form" placeholder="Deixe em branco se não quiser mudar a senha">
+            
+            <label>Cargo:</label>
+            <select id="cargo" class="input-form">
+                <option value="COMUM">Usuário Comum</option>
+                <option value="OPERADOR">Operador (Fiscal)</option>
+                <option value="ADMIN">Administrador</option>
+            </select>
+
+            <div style="border-top:1px dashed #ccc; padding-top:15px; margin-top:15px;">
+                <h4 style="margin:0 0 10px 0; color:#0284c7;">🚙 Dados para Dirigir (Opcional)</h4>
+                <div style="display:flex; gap:15px; flex-wrap:wrap;">
+                    <div style="flex:1;">
+                        <label>Nº CNH:</label>
+                        <input type="text" id="cnh-num" class="input-form" placeholder="Apenas números">
+                    </div>
+                    <div style="flex:1;">
+                        <label>Validade CNH:</label>
+                        <input type="date" id="cnh-val" class="input-form">
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button onclick="limparFormulario()" class="btn-moderno cinza btn-full">Limpar / Cancelar</button>
+                <button onclick="salvarUsuario()" class="btn-moderno verde btn-full">💾 Salvar Usuário</button>
+            </div>
+        </div>
+
+        <h2 class="titulo-secao">Lista de Usuários</h2>
+        <div class="tabela-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>Login</th>
+                        <th>Status CNH</th>
+                        <th style="text-align:right;">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="lista-usuarios">
+                    </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script>
+        const API_URL = 'http://localhost:8081/usuarios';
+
+        // CARREGAR USUÁRIOS
+        async function carregarUsuarios() {
+            try {
+                const resp = await fetch(API_URL);
+                const usuarios = await resp.json();
+                const tbody = document.getElementById('lista-usuarios');
+                tbody.innerHTML = '';
+
+                if (usuarios.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center">Nenhum usuário cadastrado.</td></tr>';
+                    return;
+                }
+
+                usuarios.forEach(u => {
+                    let statusCnh = '<span style="color:#ccc">Sem CNH</span>';
+                    if(u.validadeCnh) {
+                        const hoje = new Date().toISOString().split('T')[0];
+                        if(u.validadeCnh < hoje) statusCnh = '<strong style="color:red">CNH VENCIDA</strong>';
+                        else statusCnh = '<strong style="color:green">CNH Válida</strong>';
+                    }
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><strong>${u.nome}</strong> <small style="color:#666">(${u.cargo})</small></td>
+                            <td>${u.login}</td>
+                            <td>${statusCnh}</td>
+                            <td style="text-align:right;">
+                                <button onclick="editarUsuario(${u.id})" class="btn-moderno azul" style="padding:5px 10px;">✏ Editar</button>
+                                <button onclick="excluirUsuario(${u.id})" class="btn-moderno vermelho" style="padding:5px 10px;">🗑</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch (e) {
+                console.error("Erro ao carregar usuários:", e);
+            }
+        }
+
+        // SALVAR
+        async function salvarUsuario() {
+            const id = document.getElementById('usuario-id').value;
+            
+            const usuario = {
+                nome: document.getElementById('nome').value,
+                login: document.getElementById('login').value,
+                senha: document.getElementById('senha').value || null,
+                cargo: document.getElementById('cargo').value,
+                numeroCnh: document.getElementById('cnh-num').value,
+                validadeCnh: document.getElementById('cnh-val').value || null
+            };
+
+            if(!usuario.nome || !usuario.login) return alert("Preencha nome e login!");
+
+            const metodo = id ? 'PUT' : 'POST';
+            const url = id ? `${API_URL}/${id}` : API_URL;
+
+            try {
+                const resp = await fetch(url, {
+                    method: metodo,
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(usuario)
+                });
+
+                if(resp.ok) {
+                    alert("Salvo com sucesso!");
+                    limparFormulario();
+                    carregarUsuarios();
+                } else {
+                    alert("Erro ao salvar.");
+                }
+            } catch (e) {
+                alert("Erro de conexão.");
+            }
+        }
+
+        async function excluirUsuario(id) {
+            if(confirm("Tem certeza que deseja EXCLUIR este usuário?")) {
+                try {
+                    await fetch(`${API_URL}/${id}`, {method:'DELETE'});
+                    carregarUsuarios();
+                } catch(e) { alert("Erro ao excluir."); }
+            }
+        }
+
+        // --- AQUI ESTÁ A CORREÇÃO PRINCIPAL ---
+        async function editarUsuario(id) {
+            console.log("Tentando editar ID:", id); // Para debug
+
+            try {
+                // 1. Busca os dados no servidor
+                const resp = await fetch(`${API_URL}/${id}`);
+                
+                if(!resp.ok) {
+                    alert("Erro: Não foi possível buscar os dados desse usuário.");
+                    return;
+                }
+
+                const u = await resp.json();
+                console.log("Dados recebidos:", u); // Para debug (olhe no Console F12 se precisar)
+                
+                // 2. Preenche os inputs
+                document.getElementById('usuario-id').value = u.id;
+                document.getElementById('nome').value = u.nome;
+                document.getElementById('login').value = u.login;
+                document.getElementById('cargo').value = u.cargo;
+                
+                // Tratamento para campos opcionais (evita undefined)
+                document.getElementById('cnh-num').value = u.numeroCnh ? u.numeroCnh : '';
+                document.getElementById('cnh-val').value = u.validadeCnh ? u.validadeCnh : '';
+                
+                // Senha: limpa e muda o placeholder
+                const campoSenha = document.getElementById('senha');
+                campoSenha.value = '';
+                campoSenha.placeholder = "Digite apenas se quiser ALTERAR a senha";
+
+                // 3. Efeitos Visuais
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                
+                const card = document.getElementById('card-formulario');
+                card.style.border = "2px solid #0284c7"; // Borda azul
+                card.style.boxShadow = "0 0 15px rgba(2, 132, 199, 0.2)";
+                
+                document.getElementById('titulo-form').innerText = `✏️ Editando: ${u.nome}`;
+
+            } catch(e) {
+                console.error(e);
+                alert("Erro ao carregar dados do usuário. Verifique a conexão.");
+            }
+        }
+
+        function limparFormulario() {
+            document.getElementById('usuario-id').value = '';
+            document.getElementById('nome').value = '';
+            document.getElementById('login').value = '';
+            document.getElementById('senha').value = '';
+            document.getElementById('cnh-num').value = '';
+            document.getElementById('cnh-val').value = '';
+            document.getElementById('senha').placeholder = "Deixe em branco se não quiser mudar a senha";
+
+            const card = document.getElementById('card-formulario');
+            card.style.border = "1px solid #e5e7eb";
+            card.style.boxShadow = "0 4px 6px rgba(0,0,0,0.05)";
+            
+            document.getElementById('titulo-form').innerText = "👤 Cadastro de Usuário / Motorista";
+        }
+
+        carregarUsuarios();
+    </script>
+</body>
+</html>
